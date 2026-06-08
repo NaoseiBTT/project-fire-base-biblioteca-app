@@ -2,41 +2,49 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "../../firebase/firebaseConfig";
-import { TextInput, TouchableOpacity, View, StyleSheet, Text } from "react-native";
+import { ActivityIndicator ,TextInput, TouchableOpacity, View, StyleSheet, Text, Alert } from "react-native";
 
 export default function Login() {
     const [email, setEmail] = useState("");
     const [senha, setSenha] = useState("");
+    const [loading,setLoading] = useState(false)
 
     async function FazerLogin() {
 
         if(!email.trim()){
-            alert("Informe seu email!")
+            Alert.alert("Error","Informe seu email!")
             return
         }
 
         if(!senha.trim()){
-            alert("Informe sua senha!")
+            Alert.alert("Error","Informe sua senha!")
             return
         }
 
         try {
+
+            setLoading(true)
+
             await signInWithEmailAndPassword(auth, email, senha);
-            alert("Login realizado com sucesso!");
+            Alert.alert("Login","Login realizado com sucesso!");
             router.push("/");
 
         } catch (error:any) {
 
             if (error.code ==="auth/too-many-request"){
 
-            alert("Muitas tentativas de login. Tente mais tarde!");
+            Alert.alert("Error","Muitas tentativas de login. Tente mais tarde!");
             console.log(error);
 
             }
 
-            alert("Email ou senha incorreta!")
+            Alert.alert("Error","Email ou senha incorreta!")
             return
             
+        }
+
+        finally{
+            setLoading(false)
         }
 
         setEmail("")
@@ -63,8 +71,17 @@ export default function Login() {
                 style={styles.input}
             />
 
-            <TouchableOpacity onPress={FazerLogin} style={styles.botao}>
+            <TouchableOpacity 
+            onPress={FazerLogin} 
+            style={styles.botao}
+            disabled={loading}
+            >
+            {loading ? (
+                <ActivityIndicator color="#fff"/>
+            ): (
                 <Text style={styles.TextBotao}>Entrar</Text>
+            )}
+
             </TouchableOpacity>
 
             <TouchableOpacity onPress={() => router.push("/cadastroUsuario")}>

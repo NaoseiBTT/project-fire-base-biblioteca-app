@@ -9,14 +9,18 @@ export default function CadastroUsuario(){
     const [nome, setNome] = useState("");
     const [email, setEmail] = useState("");
     const [senha, setSenha] = useState("");
+    const [loading,setLoading] = useState(false)
 
     async function cadastrarUsuario(){
         if (!nome || !email || !senha) {
-            alert("Preencha todos os campos!");
+            Alert.alert("Preencha todos os campos!");
             return;
         }
 
         try {
+
+            setLoading(true)
+
             const credencial = await createUserWithEmailAndPassword(
                 auth,
                 email,
@@ -24,7 +28,7 @@ export default function CadastroUsuario(){
             );
 
             await setDoc(
-                doc(db, "usuario", credencial.user.uid),
+                doc(db, "usuarios", credencial.user.uid),
                 {
                     nome,
                     email,
@@ -32,12 +36,17 @@ export default function CadastroUsuario(){
                 }
             );
 
-            alert("Usuário cadastrado com sucesso!");
+            Alert.alert("Usuário cadastrado com sucesso!");
             router.push('/login');
         } catch (error) {
-            alert("Erro ao cadastrar: " + error.message);
+            Alert.alert("Erro ao cadastrar: " + error.message);
             console.log(error);
         }
+
+        finally{
+            setLoading(false)
+        }
+
     }
 
     return(
@@ -69,11 +78,15 @@ export default function CadastroUsuario(){
             />
 
             <TouchableOpacity 
-                onPress={cadastrarUsuario}
-                style={[styles.botao, senha.length < 6 && { opacity: 0.5 }]}
-                disabled={senha.length < 6}>
-
-            <Text style={styles.textoBotao}>Cadastrar</Text>
+            onPress={cadastrarUsuario}
+            style={[styles.botao, (senha.length < 6 || loading) && { opacity: 0.5 }]}
+            disabled={senha.length < 6 || loading}
+            >
+            {loading ? (
+                <ActivityIndicator color="#fff" />
+            ) : (
+                <Text style={styles.TextBotao}>Cadastrar</Text>
+            )}
             </TouchableOpacity>
         </View>
     );

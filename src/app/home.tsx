@@ -2,14 +2,23 @@ import { FlatList, Text, TouchableOpacity, View, StyleSheet, Image, ActivityIndi
 import { router } from "expo-router";
 import { useEffect, useState } from "react"; 
 import { onAuthStateChanged, signOut } from "firebase/auth"; 
-import { auth } from "../../firebase/firebaseConfig"; 
-import { livros } from '../../data/livros';
+import { collection, onSnapshot, query } from "firebase/firestore"; 
+import { auth, db } from "../../firebase/firebaseConfig"; 
+
+interface Livro {
+  id: string;
+  titulo: string;
+  autor: string;
+  descricao: string;
+  imagem: string;
+}
 
 export default function Home() {
   const [loading, setLoading] = useState(true);
+  const [listaLivros, setListaLivros] = useState<Livro[]>([]); 
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       if (!user) {
         router.replace("/login"); 
       } else {
@@ -17,7 +26,28 @@ export default function Home() {
       }
     });
 
-    return unsubscribe;
+    const q = query(collection(db, "livros"));
+    const unsubscribeFirestore = onSnapshot(q, (querySnapshot) => {
+      const livrosDoBanco: Livro[] = [];
+      querySnapshot.forEach((doc) => {
+        const dados = doc.data();
+        livrosDoBanco.push({
+          id: doc.id,
+          titulo: dados.titulo || '',
+          autor: dados.autor || '',
+          descricao: dados.descricao || '',
+          imagem: dados.imagem || '',
+        });
+      });
+      setListaLivros(livrosDoBanco); 
+    }, (error) => {
+      console.log("Erro ao buscar livros: ", error);
+    });
+
+    return () => {
+      unsubscribeAuth();
+      unsubscribeFirestore();
+    };
   }, []);
 
   async function deslogar() {
@@ -39,31 +69,40 @@ export default function Home() {
   return (
     <View style={styles.container}>
       <Text style={styles.titulo}>Biblioteca</Text> 
-      
-      <TouchableOpacity onPress={deslogar} style={styles.logoutbotao}>
-        <Text style={styles.logout}>Sair da Conta</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity onPress={() => router.push("/cadastro")}>
-        <Text style={styles.linkCadastro}>Cadastrar Livro</Text>
+    
+      <TouchableOpacity onPress={() => 
+      router.push("/cadastro")}
+      style={styles.botaoCadastro}>
+        <Text style={styles.textoBotaoCadastro}>Cadastrar Livro</Text>
       </TouchableOpacity>
 
       <FlatList
-        data={livros}
-        keyExtractor={(item) => item.id.toString()}
+        data={listaLivros} 
+        keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <TouchableOpacity
             style={styles.card}
             onPress={() => router.push(`/detalhes/${item.id}`)}
           >
-            <Image
-              source={item.imagem}
-              style={styles.imagem}
-            />
+            {item.imagem ? (
+              <Image
+                source={{ uri: item.imagem }} 
+                style={styles.imagem}
+              />
+            ) : (
+              <View style={[styles.imagem, { backgroundColor: '#ccc', justifyContent: 'center', alignItems: 'center' }]}>
+                <Text>Sem imagem</Text>
+              </View>
+            )}
             <Text style={styles.cardTexto}>{item.titulo}</Text>
           </TouchableOpacity>
         )}
       />
+
+      <TouchableOpacity onPress={deslogar} style={styles.logoutbotao}>
+        <Text style={styles.logout}>Sair da Conta</Text>
+      </TouchableOpacity>
+      
     </View>
   );
 }
@@ -72,33 +111,55 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 20,
-    backgroundColor: "#fff"
+    backgroundColor: "#121214"
   },
   titulo: {
-    fontSize: 20,     
+    fontSize: 24,     
     fontWeight: "bold", 
-    marginBottom: 10
+    color: "#ffffff",
+    marginBottom: 5
   },
-  linkCadastro: {
-    color: "#2e78b7",
+  botaoCadastro: {
+    backgroundColor: "#ef4444", 
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
     marginVertical: 15,
-    fontWeight: "500"
+    shadowColor: "#ef4444",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 4,
+  },
+  textoBotaoCadastro: {
+    color: "#ffffff",
+    fontSize: 15,
+    fontWeight: "bold",
+    textTransform: "uppercase",
+    letterSpacing: 1,
   },
   card: {
-    padding: 15,
-    backgroundColor: "#f0f0f0",
-    borderRadius: 10,
-    marginBottom: 10,
+    padding: 12,
+    backgroundColor: "#1d1d22", 
+    borderRadius: 12,
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: "#29292e"
   },
   cardTexto: {
+    fontSize: 16,
     fontWeight: "bold",
-    textAlign: "center"
+    color: "#ffffff",
+    textAlign: "center",
+    marginTop: 5
   },
   imagem: {
     width: "100%",
-    height: 400,
-    borderRadius: 10,
-    marginBottom: 10,
+    height: 350, 
+    borderRadius: 8,
+    marginBottom: 5,
   },
   logout: {
     color: '#fff', 
@@ -106,9 +167,10 @@ const styles = StyleSheet.create({
     fontWeight: 'bold' 
   },
   logoutbotao: {
-    backgroundColor: '#ef4444',
-    padding: 8,
-    borderRadius: 5,
-    marginBottom: 10
+    backgroundColor: '#29292e', 
+    padding: 12,
+    borderRadius: 6,
+    marginTop: 10,
+    marginBottom: 5
   },
 });
